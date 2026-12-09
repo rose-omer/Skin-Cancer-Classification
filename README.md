@@ -13,7 +13,7 @@ kararını Grad-CAM ile gösteren tekrarlanabilir bir PyTorch/timm hattı.
 
 ## Ekran görüntüleri
 
-Repoda eğitilmiş model dosyası yok. Görüntüler demonun model olmadan açıldığı durumu gösterir; şekil ve tablo bu yüzden boş.
+Eğitilmiş model GitHub Release'te (bkz. [Hazır model](#hazır-model)). Görüntüler demonun model olmadan açıldığı durumu gösterir; şekil ve tablo bu yüzden boş.
 
 | | |
 |---|---|
@@ -33,8 +33,13 @@ Aynı resmî test kümesi (Kaggle fanconic, 660 görüntü: 360 benign, 300 mali
 | Model | Eşik | AUROC | Duyarlılık | Özgüllük | ECE |
 |---|---|---|---|---|---|
 | Xception linear probe (ilk sürüm, `legacy/`) | 0.5 (argmax) | hesaplanmadı | 0.763 | 0.864 | hesaplanmadı |
-| EfficientNetV2-S ince ayar | val'de seçilen | eğitim bekliyor | — | — | — |
+| tf_efficientnetv2_s.in21k_ft_in1k | 0.5 | 0.963 (0.952–0.973) | 0.863 (0.824–0.900) | 0.892 (0.859–0.922) | 0.035 |
+| tf_efficientnetv2_s.in21k_ft_in1k | 0.437 (val, hedef duyarlılık 0.90) | 0.963 (0.952–0.973) | 0.893 (0.858–0.927) | 0.861 (0.825–0.896) | 0.035 |
 
+- Parantez içi: 1000 örnekli bootstrap %95 güven aralığı. ECE kalibrasyon sonrası (öncesi 0.085).
+- Seçilen eşikte karışıklık matrisi: 268 doğru malign, 32 kaçan malign, 50 yanlış alarm, 310 doğru benign.
+- ISIC 2020 yaygınlığında (%1.8) pozitif öngörü değeri yaklaşık %10.5 olur.
+- Ayrıntılı ölçütler `reports/metrics.json` içinde; ROC, kalibrasyon ve karışıklık şekilleri `reports/` klasöründe.
 - İlk sürümün değerleri iyimserdir: test kümesi doğrulama ve erken durdurma için de kullanıldı.
 - Yeni modelin satırı elle yazılmaz. Eğitim ve son değerlendirmeden sonra tablo şu komutla üretilir:
   `uv run python -m skinlesion.evaluate --table`
@@ -113,6 +118,27 @@ uv run python -m skinlesion.embed --config configs/effv2s_fanconic.yaml # DINOv2
 Eğitim GPU ister. CPU'da da çalışır ama yavaştır. Eğitim checkpoint'i
 `checkpoints/effv2s_fanconic/` klasörüne yazar: `model.safetensors`, `config.json` (eşik ve
 sıcaklık dahil), `ood.npz`, `history.json`.
+
+### Hazır model
+
+Eğitilmiş checkpoint [model-v1 sürümünde](https://github.com/rose-omer/Skin-Cancer-Classification/releases/tag/model-v1)
+(149 MB zip: `model.safetensors`, `model.onnx`, `config.json`, `ood.npz`, `metrics.json`). Eğitmeden
+demoyu açmak için indirip `checkpoints/` klasörüne açın:
+
+```bash
+curl -L -o effv2s_fanconic.zip https://github.com/rose-omer/Skin-Cancer-Classification/releases/download/model-v1/effv2s_fanconic.zip
+unzip effv2s_fanconic.zip -d checkpoints      # checkpoints/effv2s_fanconic/
+uv run python app/app.py
+```
+
+Windows PowerShell:
+
+```powershell
+Invoke-WebRequest https://github.com/rose-omer/Skin-Cancer-Classification/releases/download/model-v1/effv2s_fanconic.zip -OutFile effv2s_fanconic.zip
+Expand-Archive effv2s_fanconic.zip -DestinationPath checkpoints
+```
+
+SHA-256 özeti sürümdeki `SHA256SUMS.txt` dosyasında. Ağırlıklar ticari olmayan kullanım içindir (veri CC-BY-NC).
 
 ### Demo
 

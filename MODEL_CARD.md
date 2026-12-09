@@ -37,11 +37,15 @@ Başlıklar CLEAR Derm kontrol listesini izler. Ölçüt alanları eğitim ve
 
 | Ölçüt (test, seçilen eşik) | Değer | %95 GA |
 |---|---|---|
-| AUROC | eğitim bekliyor | — |
-| Duyarlılık | eğitim bekliyor | — |
-| Özgüllük | eğitim bekliyor | — |
-| pAUC (TPR ≥ 0.80) | eğitim bekliyor | — |
-| ECE (kalibrasyon sonrası) | eğitim bekliyor | — |
+| AUROC | 0.963 | 0.952–0.973 |
+| Duyarlılık | 0.893 | 0.858–0.927 |
+| Özgüllük | 0.861 | 0.825–0.896 |
+| pAUC (TPR ≥ 0.80) | 0.169 | 0.161–0.176 |
+| ECE (kalibrasyon sonrası) | 0.035 | — (öncesi 0.085) |
+
+Seçilen eşik 0.437 (val'de duyarlılık ≥ 0.9), sıcaklık T = 3.82.
+Test n = 660; val AUROC 0.961 (0.945–0.976). Kaynak: `reports/metrics.json`.
+Ağırlıklar: [model-v1 sürümü](https://github.com/rose-omer/Skin-Cancer-Classification/releases/tag/model-v1).
 
 Karşılaştırma: ilk sürüm (Xception linear probe) duyarlılık 0.763, özgüllük 0.864. O değerler
 test sızıntısı nedeniyle iyimserdir.
