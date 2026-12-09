@@ -12,7 +12,7 @@ img_size: 224          # kaynak görüntüler 224 px; büyütme bilgi eklemez
 val_fraction: 0.15     # train'den, sınıf oranı korunarak
 seed: 42
 batch_size: 32
-num_workers: 4
+num_workers: 0         # Windows: her epoch işçi açmak eğitimi 5 kat yavaşlattı; veri küçük
 
 head_epochs: 3         # aşama 1: yalnız sınıflandırma başı
 finetune_epochs: 20    # aşama 2: bütün ağ, cosine
