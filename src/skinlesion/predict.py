@@ -6,6 +6,7 @@ Checkpoint kaynağı (öncelik sırasıyla):
 3. Varsayılan: `checkpoints/effv2s_fanconic`.
 
 Arka uç: `SKINLESION_BACKEND=torch` (varsayılan, Grad-CAM var) ya da `onnx`.
+`onnx` arka ucu torch, torchvision ve timm yüklemez; 512 MB bellekli sunucuda çalışır.
 """
 
 from __future__ import annotations
@@ -13,29 +14,26 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import Literal, Self, TypedDict
+from typing import TYPE_CHECKING, Literal, Self, TypedDict
 
 import numpy as np
-import torch
 from PIL import Image, UnidentifiedImageError
-from torchvision.transforms import v2
 
 from skinlesion.calibrate import apply_temperature
-from skinlesion.data import build_transforms
-from skinlesion.errors import CheckpointNotFoundError, InvalidImageError
-from skinlesion.explain import grad_cam
-from skinlesion.model import (
+from skinlesion.checkpoint import (
     CONFIG_FILE,
     METRICS_FILE,
     ONNX_FILE,
     OOD_FILE,
     WEIGHTS_FILE,
     CheckpointConfig,
-    features_and_logits,
-    load_checkpoint,
     read_checkpoint_config,
 )
+from skinlesion.errors import CheckpointNotFoundError, InvalidImageError
 from skinlesion.ood import OodStats
+
+if TYPE_CHECKING:
+    import torch
 
 DEFAULT_CHECKPOINT = Path("checkpoints/effv2s_fanconic")
 MIN_SIDE = 32
@@ -111,6 +109,26 @@ def to_rgb_image(image: object) -> Image.Image:
     return img.convert("RGB")
 
 
+def resize_center_crop(img: Image.Image, size: int) -> Image.Image:
+    """torchvision `Resize(size)` + `CenterCrop(size)` ile aynı sonuç, yalnız PIL ile."""
+    w, h = img.size
+    short, long = (w, h) if w <= h else (h, w)
+    new_long = int(size * long / short)
+    new_w, new_h = (size, new_long) if w <= h else (new_long, size)
+    if (new_w, new_h) != (w, h):
+        img = img.resize((new_w, new_h), Image.Resampling.BILINEAR)
+    top = int(round((new_h - size) / 2.0))
+    left = int(round((new_w - size) / 2.0))
+    return img.crop((left, top, left + size, top + size))
+
+
+def to_model_input(img: Image.Image, size: int, mean: list[float], std: list[float]) -> np.ndarray:
+    """(1, 3, size, size) float32 girdi; eval dönüşümüyle aynı (ONNX arka ucu)."""
+    arr = np.asarray(resize_center_crop(img, size), dtype=np.float32) / 255.0
+    arr = (arr - np.asarray(mean, dtype=np.float32)) / np.asarray(std, dtype=np.float32)
+    return np.ascontiguousarray(arr.transpose(2, 0, 1)[None], dtype=np.float32)
+
+
 class Predictor:
     def __init__(self, ckpt_dir: str | Path | None = None, backend: Backend | None = None) -> None:
         self.ckpt_dir = resolve_checkpoint_dir(ckpt_dir)
@@ -125,7 +143,12 @@ class Predictor:
 
     def load(self) -> Self:
         if self.backend == "torch":
+            from skinlesion.data import build_transforms
+            from skinlesion.model import load_checkpoint
+
             self.model, self.config = load_checkpoint(self.ckpt_dir)
+            cfg = self.config
+            self._transform = build_transforms(cfg.img_size, cfg.mean, cfg.std, train=False)
         else:
             self.config = read_checkpoint_config(self.ckpt_dir)
             onnx_path = self.ckpt_dir / ONNX_FILE
@@ -139,15 +162,12 @@ class Predictor:
         metrics_path = self.ckpt_dir / METRICS_FILE
         if metrics_path.is_file():
             self.metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
-        size = self.config.img_size
-        self._transform = build_transforms(size, self.config.mean, self.config.std, train=False)
-        self._view = v2.Compose([v2.Resize(size), v2.CenterCrop(size)])
         return self
 
     def view(self, image: object) -> Image.Image:
         """Modelin gördüğü kırpım. Grad-CAM bu görüntünün üstüne bindirilir."""
-        self._require_config()
-        return self._view(to_rgb_image(image))
+        cfg = self._require_config()
+        return resize_center_crop(to_rgb_image(image), cfg.img_size)
 
     @property
     def supports_cam(self) -> bool:
@@ -160,10 +180,19 @@ class Predictor:
     def predict(self, image: object, *, with_cam: bool = True) -> Prediction:
         cfg = self._require_config()
         img = to_rgb_image(image)
-        x = self._transform(img).unsqueeze(0)
-        logit, feats = self._forward(x)
+        cam = None
+        if self.session is not None:
+            x = to_model_input(img, cfg.img_size, cfg.mean, cfg.std)
+            logit, feats = self.session.run(None, {"image": x})
+            logit = float(logit[0])
+        else:
+            x = self._transform(img).unsqueeze(0)
+            logit, feats = self._forward(x)
+            if with_cam:
+                from skinlesion.explain import grad_cam
+
+                cam = grad_cam(self.model, x)
         prob = float(apply_temperature(np.array([logit]), cfg.temperature)[0])
-        cam = grad_cam(self.model, x) if with_cam and self.model is not None else None
         ood_distance = float(self.ood.distance(feats)[0]) if self.ood is not None else None
         return Prediction(
             prob=prob,
@@ -177,9 +206,10 @@ class Predictor:
         )
 
     def _forward(self, x: torch.Tensor) -> tuple[float, np.ndarray]:
-        if self.session is not None:
-            logit, feats = self.session.run(None, {"image": x.numpy()})
-            return float(logit[0]), feats
+        import torch
+
+        from skinlesion.model import features_and_logits
+
         with torch.inference_mode():
             feats, logit = features_and_logits(self.model, x)
         return float(logit[0]), feats.numpy()

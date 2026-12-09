@@ -3,11 +3,8 @@
 from __future__ import annotations
 
 import argparse
-import json
 import warnings
-from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import timm
@@ -16,13 +13,15 @@ from safetensors.torch import load_file, save_file
 from torch import nn
 from torch.utils.data import DataLoader
 
+from skinlesion.checkpoint import CONFIG_FILE as CONFIG_FILE
+from skinlesion.checkpoint import METRICS_FILE as METRICS_FILE
+from skinlesion.checkpoint import ONNX_FILE as ONNX_FILE
+from skinlesion.checkpoint import OOD_FILE as OOD_FILE
+from skinlesion.checkpoint import WEIGHTS_FILE as WEIGHTS_FILE
+from skinlesion.checkpoint import CheckpointConfig as CheckpointConfig
+from skinlesion.checkpoint import read_checkpoint_config as read_checkpoint_config
+from skinlesion.checkpoint import write_checkpoint_config as write_checkpoint_config
 from skinlesion.errors import CheckpointNotFoundError
-
-WEIGHTS_FILE = "model.safetensors"
-CONFIG_FILE = "config.json"
-OOD_FILE = "ood.npz"
-ONNX_FILE = "model.onnx"
-METRICS_FILE = "metrics.json"
 
 
 def create_model(name: str, *, pretrained: bool) -> nn.Module:
@@ -67,22 +66,6 @@ def predict_logits(
     return torch.cat(logits).numpy(), torch.cat(labels).numpy(), feat_arr
 
 
-@dataclass
-class CheckpointConfig:
-    """Checkpoint ile gelen çıkarım ayarları. `config.json` olarak saklanır."""
-
-    model_name: str
-    img_size: int
-    mean: list[float]
-    std: list[float]
-    threshold: float = 0.5
-    temperature: float = 1.0
-    target_sensitivity: float = 0.90
-    band_low: float = 0.3
-    band_high: float = 0.7
-    info: dict[str, Any] = field(default_factory=dict)
-
-
 def save_checkpoint(model: nn.Module, cfg: CheckpointConfig, out_dir: str | Path) -> Path:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -90,20 +73,6 @@ def save_checkpoint(model: nn.Module, cfg: CheckpointConfig, out_dir: str | Path
     save_file(state, out_dir / WEIGHTS_FILE)
     write_checkpoint_config(cfg, out_dir)
     return out_dir
-
-
-def write_checkpoint_config(cfg: CheckpointConfig, out_dir: str | Path) -> None:
-    path = Path(out_dir) / CONFIG_FILE
-    path.write_text(json.dumps(asdict(cfg), indent=2, ensure_ascii=False), encoding="utf-8")
-
-
-def read_checkpoint_config(ckpt_dir: str | Path) -> CheckpointConfig:
-    path = Path(ckpt_dir) / CONFIG_FILE
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError as exc:
-        raise CheckpointNotFoundError(f"Checkpoint config'i yok: {path}") from exc
-    return CheckpointConfig(**raw)
 
 
 def load_checkpoint(ckpt_dir: str | Path) -> tuple[nn.Module, CheckpointConfig]:
