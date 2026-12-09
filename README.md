@@ -11,6 +11,9 @@
 Dermoskopi görüntüsünden kalibre malign olasılığı veren, eşiği doğrulama kümesinde seçen ve
 kararını Grad-CAM ile gösteren tekrarlanabilir bir PyTorch/timm hattı.
 
+**Canlı demo:** https://skin-lesion-demo-2cf7.onrender.com (Render ücretsiz plan; ilk açılış yaklaşık 1 dakika sürer).
+Demo ONNX arka ucuyla torch kurmadan çalışır; Grad-CAM paneli yalnız yerel torch arka ucunda dolar.
+
 ## Ekran görüntüleri
 
 Eğitilmiş model GitHub Release'te (bkz. [Hazır model](#hazır-model)). Görüntüler demonun model olmadan açıldığı durumu gösterir; şekil ve tablo bu yüzden boş.
