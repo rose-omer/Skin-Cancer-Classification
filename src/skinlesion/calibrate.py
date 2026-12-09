@@ -6,7 +6,6 @@ Tek parametre T doğrulama kümesinde BCE en aza indirilerek bulunur: p = sigmoi
 from __future__ import annotations
 
 import numpy as np
-import torch
 
 
 def sigmoid(x: np.ndarray) -> np.ndarray:
@@ -21,6 +20,8 @@ def apply_temperature(logits: np.ndarray, temperature: float) -> np.ndarray:
 
 def fit_temperature(logits: np.ndarray, labels: np.ndarray, max_iter: int = 200) -> float:
     """Val logit'lerinde BCE'yi en aza indiren T > 0 değerini döner."""
+    import torch  # yalnız eğitimde; demo (ONNX) torch kurmadan çalışır
+
     z = torch.as_tensor(logits, dtype=torch.float64)
     y = torch.as_tensor(labels, dtype=torch.float64)
     log_t = torch.zeros(1, dtype=torch.float64, requires_grad=True)  # T = exp(log_t) > 0

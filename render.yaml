@@ -1,0 +1,28 @@
+# Render Blueprint: Gradio demosu, ONNX arka ucu (torch kurulmaz; ücretsiz planın 512 MB
+# belleğine sığar). Model GitHub Release'ten (model-v1) derlemede indirilir ve SHA-256 ile
+# denetlenir. Grad-CAM yalnız torch arka ucunda üretilir; bu demoda panel b boş kalır.
+services:
+  - type: web
+    name: skin-lesion-demo
+    runtime: python
+    plan: free
+    buildCommand: >-
+      pip install -r requirements-demo.txt &&
+      curl -fsSL -o effv2s_fanconic.zip https://github.com/rose-omer/Skin-Cancer-Classification/releases/download/model-v1/effv2s_fanconic.zip &&
+      curl -fsSL -o SHA256SUMS.txt https://github.com/rose-omer/Skin-Cancer-Classification/releases/download/model-v1/SHA256SUMS.txt &&
+      sha256sum -c SHA256SUMS.txt &&
+      python -m zipfile -e effv2s_fanconic.zip checkpoints &&
+      rm effv2s_fanconic.zip SHA256SUMS.txt
+    startCommand: GRADIO_SERVER_PORT=$PORT python app/app.py
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.10"
+      - key: PYTHONPATH
+        value: src
+      - key: SKINLESION_BACKEND
+        value: onnx
+      - key: GRADIO_SERVER_NAME
+        value: 0.0.0.0
+      - key: GRADIO_ANALYTICS_ENABLED
+        value: "False"

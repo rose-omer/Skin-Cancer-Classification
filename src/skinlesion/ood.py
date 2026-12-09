@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from sklearn.covariance import LedoitWolf
 
 
 @dataclass(frozen=True)
@@ -40,6 +39,8 @@ def fit_ood(
     görmüştür; train uzaklıkları küçük kalır ve yalnız onlardan seçilen eşik gerçek
     görüntülerde fazla uyarı verir. `calib_feats` verilmezse train kullanılır (yalnız testler).
     """
+    from sklearn.covariance import LedoitWolf  # yalnız eğitimde
+
     lw = LedoitWolf().fit(train_feats)
     stats = OodStats(lw.location_, lw.precision_, threshold=0.0)
     calib = train_feats if calib_feats is None else calib_feats

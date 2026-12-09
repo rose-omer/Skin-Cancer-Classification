@@ -8,16 +8,17 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
-import torch  # noqa: E402
-import torch.nn.functional as F  # noqa: E402, N812
 from PIL import Image  # noqa: E402
-from torch import nn  # noqa: E402
+
+if TYPE_CHECKING:
+    import torch
+    from torch import nn
 
 DEFAULT_ALPHA = 0.4
 COLORMAP = "inferno"  # algısal olarak düzgün; renk körlüğünde jet'ten iyi okunur
@@ -25,6 +26,9 @@ COLORMAP = "inferno"  # algısal olarak düzgün; renk körlüğünde jet'ten iy
 
 def grad_cam(model: nn.Module, x: torch.Tensor) -> np.ndarray:
     """Tek görüntü için (H, W) boyutlu, [0, 1] aralığında ısı haritası."""
+    import torch
+    import torch.nn.functional as F  # noqa: N812
+
     if x.ndim != 4 or x.shape[0] != 1:
         raise ValueError(f"Girdi (1, 3, H, W) olmalı: {tuple(x.shape)}")
     model.eval()
@@ -59,6 +63,8 @@ def save_gallery(
     images: Sequence[Image.Image], titles: Sequence[str], out: str | Path, cols: int = 4
 ) -> Path:
     """Rapor için ızgara: Grad-CAM galerisi ve hata galerisi aynı fonksiyonu kullanır."""
+    import matplotlib.pyplot as plt
+
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     rows = max(1, -(-len(images) // cols))

@@ -1,0 +1,7 @@
+# Render demosu (ONNX arka ucu): torch, torchvision, timm ve scikit-learn kurulmaz.
+# Sürümler pyproject.toml ile aynı alt sınırlarda.
+gradio>=6.32
+onnxruntime>=1.32
+numpy>=2.0
+pillow>=11.0
+matplotlib>=3.10

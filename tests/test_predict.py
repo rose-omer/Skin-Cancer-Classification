@@ -127,3 +127,41 @@ def test_onnx_backend_matches_torch(tiny_checkpoint, predictor):
     assert b["prob"] == pytest.approx(a["prob"], abs=1e-4)
     assert b["ood_distance"] == pytest.approx(a["ood_distance"], rel=1e-3)
     assert b["cam"] is None and not onnx_predictor.supports_cam
+
+
+@pytest.mark.parametrize("size", [(80, 80), (97, 61), (50, 130), (300, 224)])
+def test_onnx_input_matches_eval_transform(size):
+    from PIL import Image
+
+    from skinlesion.data import build_transforms
+    from skinlesion.predict import to_model_input
+
+    rng = np.random.default_rng(sum(size))
+    img = Image.fromarray(rng.integers(0, 256, (size[1], size[0], 3), dtype=np.uint8))
+    mean, std = [0.5, 0.4, 0.3], [0.2, 0.25, 0.3]
+    expected = build_transforms(TINY_SIZE, mean, std, train=False)(img).numpy()[None]
+    got = to_model_input(img, TINY_SIZE, mean, std)
+    assert got.shape == expected.shape
+    np.testing.assert_allclose(got, expected, atol=1e-5)
+
+
+def test_onnx_backend_does_not_import_torch(tiny_checkpoint):
+    """Render demosu torch kurmadan çalışır: ONNX yolu torch'u yüklememeli."""
+    pytest.importorskip("onnxruntime")
+    import subprocess
+    import sys
+
+    model, cfg = load_checkpoint(tiny_checkpoint)
+    export_onnx(model, cfg.img_size, tiny_checkpoint / ONNX_FILE)
+    code = (
+        "import sys\n"
+        "from skinlesion.predict import Predictor\n"
+        "from skinlesion.explain import overlay\n"
+        "from PIL import Image\n"
+        f"p = Predictor(r'{tiny_checkpoint}', backend='onnx').load()\n"
+        "p.predict(Image.new('RGB', (80, 80), (120, 80, 60)))\n"
+        "bad = sorted(m for m in ('torch', 'torchvision', 'timm', 'sklearn') if m in sys.modules)\n"
+        "print(','.join(bad))\n"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == ""
